@@ -1,12 +1,34 @@
 /* ═══════════════════════════════════════════════════
-   PROVED — Retro Poster | GSAP Animations (Fixed)
-   Key fixes:
-   • All scroll-triggered elements START visible (no opacity:0 in CSS)
-   • ScrollTrigger uses 'once: true' + lower threshold
-   • Hero elements use simple timeline (no scroll dependency)
+   PROVED — Retro Poster | GSAP Animations
+   Safety: if GSAP fails to load, content stays visible
    ═══════════════════════════════════════════════════ */
 
-gsap.registerPlugin(ScrollTrigger);
+/* ─── GSAP SAFETY GUARD ──────────────────────────────
+   If GSAP didn't load (CDN blocked, http:// issue etc.)
+   make all content visible immediately and skip animations
+───────────────────────────────────────────────────── */
+if (typeof gsap === 'undefined') {
+    document.querySelectorAll(
+        '.hero-eyebrow, .hero-title, .hero-rule, .hero-subtitle, ' +
+        '#countdown, .signup-wrapper, .hero-visual, .notif-pill, ' +
+        '.retro-header, .step-card, .assess-card, .time-banner, ' +
+        '.feat-card, .cta-inner'
+    ).forEach(function(el) {
+        el.style.opacity = '1';
+        el.style.transform = 'none';
+    });
+    // Still run countdown and forms even without GSAP
+    runCountdown();
+    runForms();
+} else {
+    gsap.registerPlugin(ScrollTrigger);
+    runAnimations();
+}
+
+/* ════════════════════════════════════════════════
+   ALL ANIMATION CODE (only runs if GSAP loaded)
+════════════════════════════════════════════════ */
+function runAnimations() {
 
 /* ─────────────────────────────────────────────────
    UTILITY: animateIn helper
@@ -161,118 +183,115 @@ scrollReveal('.feat-card', { y: 28 }, 0.1);
 /* CTA */
 scrollReveal('.cta-inner', { y: 24 });
 
-/* ─────────────────────────────────────────────────
-   COUNTDOWN TIMER
-───────────────────────────────────────────────── */
-// Target: 45 days from now
-const launchDate = new Date();
-launchDate.setDate(launchDate.getDate() + 45);
+    // Countdown + forms run inside animations too
+    runCountdown();
+    runForms();
 
-function pad(n) { return String(n).padStart(2, '0'); }
+} // end runAnimations()
 
-function tick() {
-    const diff = launchDate - Date.now();
-    if (diff <= 0) {
-        ['days','hours','minutes','seconds'].forEach(id => document.getElementById(id).textContent = '00');
-        return;
-    }
-    const d = Math.floor(diff / 86400000);
-    const h = Math.floor((diff % 86400000) / 3600000);
-    const m = Math.floor((diff % 3600000)  / 60000);
-    const s = Math.floor((diff % 60000)    / 1000);
-    document.getElementById('days').textContent    = pad(d);
-    document.getElementById('hours').textContent   = pad(h);
-    document.getElementById('minutes').textContent = pad(m);
-    document.getElementById('seconds').textContent = pad(s);
-}
-tick();
-setInterval(tick, 1000);
-
-/* ─────────────────────────────────────────────────
-   FORM SUBMISSION
-───────────────────────────────────────────────── */
-const successModal = document.getElementById('successModal');
-const closeModalBtn = document.getElementById('closeModal');
-
-function showModal() {
-    successModal.classList.add('active');
-    gsap.fromTo(successModal, { opacity: 0 }, { opacity: 1, duration: 0.3 });
-    gsap.fromTo('.modal-box', { scale: 0.88, y: 20 }, { scale: 1, y: 0, duration: 0.4, ease: 'back.out(1.4)' });
-}
-
-function hideModal() {
-    gsap.to(successModal, {
-        opacity: 0, duration: 0.25,
-        onComplete: () => successModal.classList.remove('active')
-    });
-}
-
-document.querySelectorAll('.signup-form').forEach(form => {
-    form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const btn = form.querySelector('.btn-primary');
-        const btnText = btn.querySelector('.btn-text');
-        const originalText = btnText ? btnText.textContent : btn.textContent;
-        const email = form.querySelector('input[type="email"]').value;
-
-        if (btnText) btnText.textContent = 'Sending…';
-        btn.disabled = true;
-        btn.style.opacity = '0.7';
-
-        try {
-            const action = form.getAttribute('action');
-            if (!action || action.includes('YOUR_FORM_ID')) {
-                await new Promise(r => setTimeout(r, 900)); // demo delay
-            } else {
-                await fetch(action, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                    body: JSON.stringify({ email })
-                });
-            }
-            form.reset();
-            showModal();
-        } catch (err) {
-            console.error(err);
-            if (btnText) btnText.textContent = 'Try Again';
+/* ═════════════════════════════════════════════════
+   COUNTDOWN — works with or without GSAP
+═════════════════════════════════════════════════ */
+function runCountdown() {
+    const launchDate = new Date();
+    launchDate.setDate(launchDate.getDate() + 45);
+    function pad(n) { return String(n).padStart(2, '0'); }
+    function tick() {
+        var diff = launchDate - Date.now();
+        if (diff <= 0) {
+            ['days','hours','minutes','seconds'].forEach(function(id) {
+                var el = document.getElementById(id);
+                if (el) el.textContent = '00';
+            });
+            return;
         }
+        var d = Math.floor(diff / 86400000);
+        var h = Math.floor((diff % 86400000) / 3600000);
+        var m = Math.floor((diff % 3600000)  / 60000);
+        var s = Math.floor((diff % 60000)    / 1000);
+        var days = document.getElementById('days');
+        var hours = document.getElementById('hours');
+        var minutes = document.getElementById('minutes');
+        var seconds = document.getElementById('seconds');
+        if (days) days.textContent = pad(d);
+        if (hours) hours.textContent = pad(h);
+        if (minutes) minutes.textContent = pad(m);
+        if (seconds) seconds.textContent = pad(s);
+    }
+    tick();
+    setInterval(tick, 1000);
+}
 
-        setTimeout(() => {
-            if (btnText) btnText.textContent = originalText;
-            btn.disabled = false;
-            btn.style.opacity = '';
-        }, 2000);
-    });
-});
+/* ═════════════════════════════════════════════════
+   FORMS — works with or without GSAP
+═════════════════════════════════════════════════ */
+function runForms() {
+    var successModal = document.getElementById('successModal');
+    var closeModalBtn = document.getElementById('closeModal');
 
-closeModalBtn.addEventListener('click', hideModal);
-successModal.addEventListener('click', e => { if (e.target === successModal) hideModal(); });
+    function showModal() {
+        successModal.classList.add('active');
+        if (typeof gsap !== 'undefined') {
+            gsap.fromTo(successModal, { opacity: 0 }, { opacity: 1, duration: 0.3 });
+            gsap.fromTo('.modal-box', { scale: 0.88, y: 20 }, { scale: 1, y: 0, duration: 0.4, ease: 'back.out(1.4)' });
+        } else {
+            successModal.style.opacity = '1';
+        }
+    }
 
-/* ─────────────────────────────────────────────────
-   BUTTON PRESS EFFECT (tactile)
-───────────────────────────────────────────────── */
-document.querySelectorAll('.btn-primary, .btn-outline').forEach(btn => {
-    btn.addEventListener('mousedown', () => {
-        gsap.to(btn, { scale: 0.97, duration: 0.1 });
-    });
-    btn.addEventListener('mouseup', () => {
-        gsap.to(btn, { scale: 1, duration: 0.2, ease: 'back.out(2)' });
-    });
-    btn.addEventListener('mouseleave', () => {
-        gsap.to(btn, { scale: 1, duration: 0.2 });
-    });
-});
+    function hideModal() {
+        if (typeof gsap !== 'undefined') {
+            gsap.to(successModal, {
+                opacity: 0, duration: 0.25,
+                onComplete: function() { successModal.classList.remove('active'); }
+            });
+        } else {
+            successModal.classList.remove('active');
+        }
+    }
 
-/* ─────────────────────────────────────────────────
-   STEP CARD HOVER (poster lift effect)
-───────────────────────────────────────────────── */
-document.querySelectorAll('.step-card').forEach(card => {
-    card.addEventListener('mouseenter', () => {
-        gsap.to(card, { y: -4, duration: 0.25, ease: 'power2.out' });
-    });
-    card.addEventListener('mouseleave', () => {
-        gsap.to(card, { y: 0, duration: 0.3, ease: 'power2.out' });
-    });
-});
+    document.querySelectorAll('.signup-form').forEach(function(form) {
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            var btn = form.querySelector('.btn-primary');
+            var btnText = btn.querySelector('.btn-text');
+            var originalText = btnText ? btnText.textContent : btn.textContent;
+            var email = form.querySelector('input[type="email"]').value;
 
-console.log('%c✓ Proved — Where Talent Meets Proof', 'color: #2A6041; font-size: 15px; font-weight: bold; font-style: italic;');
+            if (btnText) btnText.textContent = 'Sending…';
+            btn.disabled = true;
+            btn.style.opacity = '0.7';
+
+            try {
+                var action = form.getAttribute('action');
+                if (!action || action.includes('YOUR_FORM_ID')) {
+                    await new Promise(function(r) { setTimeout(r, 900); });
+                } else {
+                    await fetch(action, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                        body: JSON.stringify({ email: email })
+                    });
+                }
+                form.reset();
+                showModal();
+            } catch (err) {
+                console.error(err);
+                if (btnText) btnText.textContent = 'Try Again';
+            }
+
+            setTimeout(function() {
+                if (btnText) btnText.textContent = originalText;
+                btn.disabled = false;
+                btn.style.opacity = '';
+            }, 2000);
+        });
+    });
+
+    if (closeModalBtn) closeModalBtn.addEventListener('click', hideModal);
+    if (successModal) successModal.addEventListener('click', function(e) {
+        if (e.target === successModal) hideModal();
+    });
+}
+
+console.log('%c✓ Proved — proved.co.in', 'color: #2A6041; font-size: 15px; font-weight: bold; font-style: italic;');
